@@ -1,0 +1,5 @@
+torch>=2.5
+dynamic-network-architectures==0.4.4
+nibabel>=5.2
+numpy>=1.26
+scipy>=1.12

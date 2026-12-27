@@ -1,0 +1,60 @@
+{
+  "schema": "dagg.stage1.native_inference.v1",
+  "checkpoint": {
+    "release_file": "stage1/model.pth",
+    "release_sha256": "4b04461882536201f37d9f7e09bc6930c2f7f61586771ebbf760a5a1c35ae275",
+    "source_sha256": "4875b98ad8423b4a97f2fd831b1fad54a2704d5823c12a74141af09394d33486",
+    "epoch": 85,
+    "global_step": 14365,
+    "selection": "maximum internal fixed-crop positive-union case-macro Dice"
+  },
+  "input": {
+    "format": "3-D NIfTI CT in H,W,D native array order with voxel values in HU",
+    "required_orientation": ["L", "P", "S"],
+    "orientation_policy": "reject unexpected orientation; no silent reorientation"
+  },
+  "preprocessing": {
+    "version": "rex_ct_v2",
+    "target_spacing_world_zyx_mm": [1.0, 0.7, 0.7],
+    "saved_array_axis_order": "D,H,W = target native axes 2,0,1",
+    "target_grid": "round source_shape*source_spacing/target_spacing and align grid centers in RAS world coordinates",
+    "ct_interpolation_order": 1,
+    "padding_hu": -1000.0,
+    "clip_hu": [-1000.0, 378.0],
+    "normalization_mean_hu": -551.0087749977248,
+    "normalization_std_hu": 304.0960789528615,
+    "normalization_statistics_origin": "exact case-balanced clipped lesion-union voxels over all 2,992 official challenge-training cases; population standard deviation (ddof=0); official Challenge validation excluded"
+  },
+  "model": {
+    "architecture": "resenc6_imageonly_caselevel_binary_v1",
+    "input_channels": 1,
+    "output_channels": 1,
+    "features": [32, 64, 128, 256, 320, 320],
+    "encoder_blocks": [1, 3, 4, 6, 6, 6],
+    "strides_dhw": [[1, 1, 1], [2, 2, 2], [2, 2, 2], [2, 2, 2], [2, 2, 2], [2, 2, 2]],
+    "decoder_convs": [1, 1, 1, 1, 1],
+    "normalization": "InstanceNorm3d(eps=1e-5, affine=True)",
+    "activation": "LeakyReLU(inplace=True)",
+    "deep_supervision": false
+  },
+  "inference": {
+    "patch_size_dhw": [256, 416, 416],
+    "overlap": 0.5,
+    "stride_rule": "floor(patch*(1-overlap)); append final border-aligned window",
+    "padding": "symmetric to at least one patch, using normalized -1000 HU",
+    "blending": "Gaussian-weighted sigmoid probability mean",
+    "gaussian_sigma_scale": 0.125,
+    "sliding_window_batch_size": 2,
+    "cuda_precision": "bfloat16 autocast with float32 sigmoid and accumulation",
+    "cpu_precision": "float32",
+    "test_time_augmentation": false,
+    "probability_threshold": 0.5,
+    "threshold_comparison": ">=",
+    "postprocessing": "none",
+    "restoration": "threshold on saved D/H/W grid, then nearest-neighbor affine inverse to source H/W/D grid",
+    "output": "binary uint8 NIfTI with source shape, affine, qform, and sform"
+  },
+  "dependencies": {
+    "dynamic_network_architectures": "0.4.4"
+  }
+}
